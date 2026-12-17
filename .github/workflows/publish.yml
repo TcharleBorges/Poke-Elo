@@ -1,0 +1,44 @@
+name: Publicar Poké-Elo no GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar arquivos do repositório
+        uses: actions/checkout@v6
+      - name: Montar e verificar o jogo
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          cat chunks/index.pck.part-* > site/index.pck
+          cat chunks/index.wasm.part-* > site/index.wasm
+          (cd site && sha256sum -c ../checksums.sha256)
+      - name: Enviar site para publicação
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publicar site
+        id: publish
+        uses: actions/deploy-pages@v4
